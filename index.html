@@ -166,7 +166,7 @@
     <footer>Lecteur officiel Twitch · Aucun proxy, tunnel ou contournement réseau.</footer>
   </main>
 
-  <script src="https://player.twitch.tv/js/embed/v1.js"></script>
+  <script src="https://embed.twitch.tv/embed/v1.js"></script>
   <script>
     const form = document.querySelector('#channel-form');
     const input = document.querySelector('#channel');
@@ -206,8 +206,8 @@
         return;
       }
 
-      if (!window.Twitch?.Player) {
-        report('Erreur : le script officiel du lecteur Twitch n’a pas été chargé. Il est probablement bloqué par le navigateur ou le réseau.');
+      if (!window.Twitch?.Embed) {
+        report('Erreur : le script officiel embed.twitch.tv n’a pas été chargé. Ce domaine est probablement bloqué par le navigateur ou le réseau.');
         return;
       }
 
@@ -215,30 +215,33 @@
       playerHost.hidden = false;
       empty.hidden = true;
 
-      twitchPlayer = new Twitch.Player('twitch-player', {
+      const twitchEmbed = new Twitch.Embed('twitch-player', {
         channel: clean,
         parent: [window.location.hostname],
         width: '100%',
         height: '100%',
+        layout: 'video',
         autoplay: false,
         muted: false
       });
 
-      const events = [
-        [Twitch.Player.READY, 'Lecteur Twitch prêt.'],
-        [Twitch.Player.ONLINE, `La chaîne ${clean} est en ligne.`],
-        [Twitch.Player.OFFLINE, `La chaîne ${clean} est hors ligne.`],
-        [Twitch.Player.PLAY, 'Lecture demandée.'],
-        [Twitch.Player.PLAYING, 'Lecture vidéo démarrée.'],
-        [Twitch.Player.PLAYBACK_BLOCKED, 'Lecture bloquée par le navigateur. Cliquez sur Lecture dans le lecteur ou utilisez le lien direct.'],
-        [Twitch.Player.ENDED, 'La diffusion est terminée.']
-      ];
-      for (const [eventName, message] of events) {
-        twitchPlayer.addEventListener(eventName, () => {
-          if (eventName === Twitch.Player.READY || eventName === Twitch.Player.PLAYING) clearTimeout(loadTimer);
-          report(message);
-        });
-      }
+      twitchEmbed.addEventListener(Twitch.Embed.VIDEO_READY, () => {
+        clearTimeout(loadTimer);
+        report('Lecteur Twitch prêt.');
+        twitchPlayer = twitchEmbed.getPlayer();
+
+        const events = [
+          [Twitch.Player.ONLINE, `La chaîne ${clean} est en ligne.`],
+          [Twitch.Player.OFFLINE, `La chaîne ${clean} est hors ligne.`],
+          [Twitch.Player.PLAY, 'Lecture demandée.'],
+          [Twitch.Player.PLAYING, 'Lecture vidéo démarrée.'],
+          [Twitch.Player.PLAYBACK_BLOCKED, 'Lecture bloquée par le navigateur. Cliquez sur Lecture dans le lecteur ou utilisez le lien direct.'],
+          [Twitch.Player.ENDED, 'La diffusion est terminée.']
+        ];
+        for (const [eventName, message] of events) {
+          twitchPlayer.addEventListener(eventName, () => report(message));
+        }
+      });
 
       clearTimeout(loadTimer);
       loadTimer = setTimeout(() => {
