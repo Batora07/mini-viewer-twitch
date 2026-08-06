@@ -1,5 +1,7 @@
 # Twitch Mini Viewer
 
+![image d'exemple du viewer](apercu.png)
+
 Lecteur statique utilisant l’intégration officielle Twitch. Le nom de chaîne peut être saisi dans la page ou fourni dans l’URL :
 
 ```text
