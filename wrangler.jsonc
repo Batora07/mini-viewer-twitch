@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "twitch-mini-viewer",
+  "pages_build_output_dir": ".",
+  "compatibility_date": "2026-08-06",
+  "send_metrics": false
+}

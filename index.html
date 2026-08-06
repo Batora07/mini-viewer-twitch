@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Twitch Mini Viewer</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #0e0e10;
+      color: #efeff1;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 15% 20%, rgba(145, 70, 255, .22), transparent 32rem),
+        #0e0e10;
+    }
+
+    main {
+      width: min(1100px, 100%);
+      overflow: hidden;
+      border: 1px solid #2f2f35;
+      border-radius: 18px;
+      background: #18181b;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .45);
+    }
+
+    header {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+      padding: 16px;
+      border-bottom: 1px solid #2f2f35;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-right: auto;
+      font-weight: 750;
+      white-space: nowrap;
+    }
+
+    .logo {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      border-radius: 10px;
+      background: #9146ff;
+      font-size: 18px;
+    }
+
+    form { display: flex; gap: 8px; width: min(520px, 100%); }
+
+    input {
+      min-width: 0;
+      flex: 1;
+      border: 1px solid #53535f;
+      border-radius: 9px;
+      padding: 10px 12px;
+      outline: none;
+      background: #0e0e10;
+      color: inherit;
+      font: inherit;
+    }
+
+    input:focus { border-color: #a970ff; box-shadow: 0 0 0 3px rgba(169, 112, 255, .18); }
+
+    button {
+      border: 0;
+      border-radius: 9px;
+      padding: 10px 16px;
+      background: #9146ff;
+      color: white;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button:hover { background: #772ce8; }
+
+    .player {
+      position: relative;
+      aspect-ratio: 16 / 9;
+      background: #000;
+    }
+
+    iframe { width: 100%; height: 100%; border: 0; }
+
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      gap: 8px;
+      padding: 24px;
+      text-align: center;
+      color: #adadb8;
+    }
+
+    .empty strong { color: #efeff1; font-size: clamp(1.2rem, 3vw, 2rem); }
+    .fallback { display: block; padding: 12px 16px; color: #bf94ff; text-align: center; }
+    .fallback.primary {
+      margin: 16px auto;
+      width: fit-content;
+      border-radius: 9px;
+      padding: 11px 18px;
+      background: #9146ff;
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    [hidden] { display: none !important; }
+    .diagnostic {
+      margin: 0;
+      padding: 12px 16px;
+      border-top: 1px solid #2f2f35;
+      background: #111114;
+      color: #adadb8;
+      font: .85rem/1.45 ui-monospace, SFMono-Regular, Consolas, monospace;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    footer { padding: 12px 16px; color: #adadb8; font-size: .8rem; }
+
+    @media (max-width: 650px) {
+      body { padding: 0; }
+      main { min-height: 100vh; border: 0; border-radius: 0; }
+      header { align-items: stretch; flex-direction: column; }
+      .player { aspect-ratio: 16 / 10; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><span class="logo">◈</span> Mini Viewer</div>
+      <form id="channel-form">
+        <input id="channel" aria-label="Nom de la chaîne Twitch" autocomplete="off"
+               placeholder="Nom de la chaîne Twitch" pattern="[A-Za-z0-9_]{1,25}" required>
+        <button type="submit">Regarder</button>
+      </form>
+    </header>
+
+    <section class="player" aria-live="polite">
+      <div class="empty" id="empty">
+        <strong>Quelle chaîne regardons-nous ?</strong>
+        <span>Saisis son nom ci-dessus pour charger le lecteur officiel Twitch.</span>
+      </div>
+      <iframe id="twitch-player" title="Lecteur Twitch" allowfullscreen
+              allow="autoplay; fullscreen" hidden></iframe>
+    </section>
+    <a class="fallback primary" id="twitch-fallback" href="https://www.twitch.tv/" target="_blank"
+       rel="noopener noreferrer" hidden>Ouvrir cette chaîne directement sur Twitch</a>
+    <pre class="diagnostic" id="diagnostic">En attente d'une chaîne.</pre>
+    <footer>Lecteur officiel Twitch · Aucun proxy, tunnel ou contournement réseau.</footer>
+  </main>
+
+  <script>
+    const form = document.querySelector('#channel-form');
+    const input = document.querySelector('#channel');
+    const player = document.querySelector('#twitch-player');
+    const empty = document.querySelector('#empty');
+    const fallback = document.querySelector('#twitch-fallback');
+    const diagnostic = document.querySelector('#diagnostic');
+    let loadTimer;
+
+    function report(message) {
+      diagnostic.textContent += `\n${new Date().toLocaleTimeString()} — ${message}`;
+    }
+
+    function showChannel(channel) {
+      const clean = channel.trim().replace(/^@/, '').toLowerCase();
+      if (!/^[a-z0-9_]{1,25}$/.test(clean)) return;
+
+      const url = new URL('https://player.twitch.tv/');
+      url.searchParams.set('channel', clean);
+      url.searchParams.set('parent', window.location.hostname);
+      url.searchParams.set('autoplay', 'false');
+      diagnostic.textContent = `Chargement de ${clean}\nURL du lecteur : ${url}`;
+      fallback.href = `https://www.twitch.tv/${encodeURIComponent(clean)}`;
+      fallback.hidden = false;
+      input.value = clean;
+      localStorage.setItem('lastTwitchChannel', clean);
+      history.replaceState(null, '', `?channel=${encodeURIComponent(clean)}`);
+
+      if (!window.isSecureContext || location.protocol !== 'https:') {
+        player.removeAttribute('src');
+        player.hidden = true;
+        empty.hidden = false;
+        empty.querySelector('strong').textContent = 'Twitch refuse le lecteur intégré sur cette page HTTP.';
+        empty.querySelector('span').textContent = 'Utilisez le bouton ci-dessous pour regarder la chaîne sur le site sécurisé de Twitch.';
+        report('Intégration désactivée : Twitch impose HTTPS aux domaines qui embarquent son lecteur. Le serveur local utilise HTTP.');
+        return;
+      }
+
+      player.src = url;
+      player.hidden = false;
+      empty.hidden = true;
+
+      clearTimeout(loadTimer);
+      loadTimer = setTimeout(() => {
+        report('Aucune confirmation exploitable après 10 secondes. Twitch exige HTTPS pour ses intégrations, ou le lecteur est bloqué par le navigateur/réseau. Utilisez le lien direct ci-dessus.');
+      }, 10000);
+    }
+
+    player.addEventListener('load', () => {
+      clearTimeout(loadTimer);
+      report('L’iframe Twitch a répondu. Son contenu interne reste inaccessible aux diagnostics de cette page (sécurité cross-origin).');
+    });
+
+    player.addEventListener('error', () => {
+      clearTimeout(loadTimer);
+      report('Échec de chargement de l’iframe Twitch. Vérifiez le filtrage réseau et la console du navigateur (F12).');
+    });
+
+    window.addEventListener('error', (event) => report(`Erreur JavaScript : ${event.message}`));
+    window.addEventListener('unhandledrejection', (event) => report(`Promesse rejetée : ${event.reason}`));
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      showChannel(input.value);
+    });
+
+    const initial = new URLSearchParams(location.search).get('channel')
+      || localStorage.getItem('lastTwitchChannel');
+    if (initial) showChannel(initial);
+  </script>
+</body>
+</html>
