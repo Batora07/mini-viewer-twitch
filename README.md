@@ -18,6 +18,25 @@ Le paramètre Twitch `parent` est construit automatiquement à partir du domaine
 
 Cloudflare fournit ensuite une URL HTTPS de la forme `https://twitch-mini-viewer.pages.dev`.
 
+### Réglages de déploiement Cloudflare
+
+Si l’écran de configuration affiche un champ **Deploy command**, utiliser :
+
+```text
+npm run deploy:cloudflare-pages
+```
+
+Ne pas utiliser `npx wrangler deploy` : cette commande déploie un Worker et cherche
+un fichier JavaScript `main`. Pour un projet Pages, la commande doit contenir
+explicitement `wrangler pages deploy`.
+
+Configuration complète :
+
+- Build command : vide, ou `npm install`
+- Deploy command : `npm run deploy:cloudflare-pages`
+- Build output directory : `.`
+- Root directory : `/`
+
 ## Déployer directement avec Wrangler
 
 Node.js et npm doivent être installés :

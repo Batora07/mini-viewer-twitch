@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "wrangler pages dev .",
-    "deploy": "wrangler pages deploy . --project-name=twitch-mini-viewer"
+    "deploy": "wrangler pages deploy . --project-name=twitch-mini-viewer",
+    "deploy:cloudflare-pages": "wrangler pages deploy . --project-name=twitch-mini-viewer"
   },
   "devDependencies": {
     "wrangler": "^4.28.1"

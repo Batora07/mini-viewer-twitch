@@ -96,7 +96,7 @@
       background: #000;
     }
 
-    iframe { width: 100%; height: 100%; border: 0; }
+    #twitch-player, #twitch-player iframe { width: 100%; height: 100%; border: 0; }
 
     .empty {
       position: absolute;
@@ -158,8 +158,7 @@
         <strong>Quelle chaîne regardons-nous ?</strong>
         <span>Saisis son nom ci-dessus pour charger le lecteur officiel Twitch.</span>
       </div>
-      <iframe id="twitch-player" title="Lecteur Twitch" allowfullscreen
-              allow="autoplay; fullscreen" hidden></iframe>
+      <div id="twitch-player" hidden></div>
     </section>
     <a class="fallback primary" id="twitch-fallback" href="https://www.twitch.tv/" target="_blank"
        rel="noopener noreferrer" hidden>Ouvrir cette chaîne directement sur Twitch</a>
@@ -167,14 +166,16 @@
     <footer>Lecteur officiel Twitch · Aucun proxy, tunnel ou contournement réseau.</footer>
   </main>
 
+  <script src="https://player.twitch.tv/js/embed/v1.js"></script>
   <script>
     const form = document.querySelector('#channel-form');
     const input = document.querySelector('#channel');
-    const player = document.querySelector('#twitch-player');
+    const playerHost = document.querySelector('#twitch-player');
     const empty = document.querySelector('#empty');
     const fallback = document.querySelector('#twitch-fallback');
     const diagnostic = document.querySelector('#diagnostic');
     let loadTimer;
+    let twitchPlayer;
 
     function report(message) {
       diagnostic.textContent += `\n${new Date().toLocaleTimeString()} — ${message}`;
@@ -196,8 +197,8 @@
       history.replaceState(null, '', `?channel=${encodeURIComponent(clean)}`);
 
       if (!window.isSecureContext || location.protocol !== 'https:') {
-        player.removeAttribute('src');
-        player.hidden = true;
+        playerHost.replaceChildren();
+        playerHost.hidden = true;
         empty.hidden = false;
         empty.querySelector('strong').textContent = 'Twitch refuse le lecteur intégré sur cette page HTTP.';
         empty.querySelector('span').textContent = 'Utilisez le bouton ci-dessous pour regarder la chaîne sur le site sécurisé de Twitch.';
@@ -205,9 +206,39 @@
         return;
       }
 
-      player.src = url;
-      player.hidden = false;
+      if (!window.Twitch?.Player) {
+        report('Erreur : le script officiel du lecteur Twitch n’a pas été chargé. Il est probablement bloqué par le navigateur ou le réseau.');
+        return;
+      }
+
+      playerHost.replaceChildren();
+      playerHost.hidden = false;
       empty.hidden = true;
+
+      twitchPlayer = new Twitch.Player('twitch-player', {
+        channel: clean,
+        parent: [window.location.hostname],
+        width: '100%',
+        height: '100%',
+        autoplay: false,
+        muted: false
+      });
+
+      const events = [
+        [Twitch.Player.READY, 'Lecteur Twitch prêt.'],
+        [Twitch.Player.ONLINE, `La chaîne ${clean} est en ligne.`],
+        [Twitch.Player.OFFLINE, `La chaîne ${clean} est hors ligne.`],
+        [Twitch.Player.PLAY, 'Lecture demandée.'],
+        [Twitch.Player.PLAYING, 'Lecture vidéo démarrée.'],
+        [Twitch.Player.PLAYBACK_BLOCKED, 'Lecture bloquée par le navigateur. Cliquez sur Lecture dans le lecteur ou utilisez le lien direct.'],
+        [Twitch.Player.ENDED, 'La diffusion est terminée.']
+      ];
+      for (const [eventName, message] of events) {
+        twitchPlayer.addEventListener(eventName, () => {
+          if (eventName === Twitch.Player.READY || eventName === Twitch.Player.PLAYING) clearTimeout(loadTimer);
+          report(message);
+        });
+      }
 
       clearTimeout(loadTimer);
       loadTimer = setTimeout(() => {
@@ -215,12 +246,12 @@
       }, 10000);
     }
 
-    player.addEventListener('load', () => {
+    playerHost.addEventListener('load', () => {
       clearTimeout(loadTimer);
       report('L’iframe Twitch a répondu. Son contenu interne reste inaccessible aux diagnostics de cette page (sécurité cross-origin).');
     });
 
-    player.addEventListener('error', () => {
+    playerHost.addEventListener('error', () => {
       clearTimeout(loadTimer);
       report('Échec de chargement de l’iframe Twitch. Vérifiez le filtrage réseau et la console du navigateur (F12).');
     });
